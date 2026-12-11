@@ -1,0 +1,128 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>หมวดงานจุลทรรศนศาสตร์และปรสิตวิทยา</title>
+<meta name="claude:search" content="เว็บแอปรวมลิงก์งานห้องปฏิบัติการและคลังน้ำยา แก้ไขข้อมูลได้ แจ้งเตือนน้ำยาเหลือน้อยกว่า 30% ลงชื่อผู้ตรวจสอบ และดาวน์โหลด PDF">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5f4fa;--card:#fff;--ink:#211a35;--line:#d8d3e8;--main:#46307c;--warn:#a8234f;--wbg:#fde8ef;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#17131f;--card:#211c2d;--ink:#eeeaf8;--line:#40375a;--main:#b9a3f5;--warn:#ff8fb1;--wbg:#44192a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#17131f;--card:#211c2d;--ink:#eeeaf8;--line:#40375a;--main:#b9a3f5;--warn:#ff8fb1;--wbg:#44192a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 'IBM Plex Sans Thai',sans-serif}
+main{max-width:1100px;margin:auto;padding:16px}header{border-bottom:4px solid var(--main);padding-bottom:10px}h1{margin:0;font-size:22px;color:var(--main)}h2{font-size:18px;margin:0}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-top:16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.bar h2{flex:1}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:5px 8px;max-width:100%}
+button{cursor:pointer;color:var(--main);font-weight:600}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;border-top:1px solid var(--line);padding:10px 0}
+label{font-size:12px;display:flex;flex-direction:column}label input{font-size:14px}.wide{grid-column:span 2}@media(max-width:480px){.wide{grid-column:auto}}
+.low{background:var(--wbg);padding:10px;border-radius:6px}.low b,#alert{color:var(--warn)}#alert:not(:empty){background:var(--wbg);padding:10px;border-radius:6px;margin-top:12px;font-weight:600}
+.act{display:flex;gap:6px;align-items:end;flex-wrap:wrap}a{color:var(--main)}
+</style></head><body><main>
+<header><h1>หมวดงานจุลทรรศนศาสตร์และปรสิตวิทยา</h1>
+<div>สังกัด งานห้องปฏิบัติการเทคนิคการแพทย์ โรงพยาบาลธรรมศาสตร์เฉลิมพระเกียรติ จ.ปทุมธานี 12120<br>จัดทำโดย ดร.ทนพ.กฤษฎา ศิริสภาภรณ์ และ ทนพญ.สุภาพร พุ่มพา<br>หัวหน้างาน: ดร.ทนพ.พลากร พุทธรักษ์ (นักเทคนิคการแพทย์ชำนาญการพิเศษ)</div></header>
+<div id="status" role="status">กำลังโหลดข้อมูล…</div><div id="alert" role="alert"></div>
+<div id="secs"></div>
+<section><h2>ผู้ตรวจสอบข้อมูล</h2>
+<p>ลงชื่อ................................ (ผู้ตรวจสอบข้อมูล)</p>
+<div class="bar"><select id="signer" aria-label="เลือกชื่อผู้ตรวจสอบ"></select></div>
+<div class="bar"><input id="nm" aria-label="ชื่อผู้ตรวจสอบ" placeholder="พิมพ์ชื่อ"><button id="addN">เพิ่มชื่อ</button><button id="editN">แก้ชื่อที่เลือก</button><button id="delN">ลบชื่อที่เลือก</button></div></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const SEC={
+ reagents:{t:'ปริมาณน้ำยาคงเหลือ',f:[['title','ชื่อน้ำยา'],['lot','Lot'],['total','ปริมาณเต็ม','number'],['left','คงเหลือ','number'],['unit','หน่วย'],['exp','วันหมดอายุ','date'],['note','หมายเหตุ']]},
+ links:{t:'ระบบงานและลิงก์',f:[['title','ชื่อรายการ'],['category','หมวดหมู่'],['url','URL'],['description','รายละเอียด']]}};
+const data={reagents:{},links:{}};
+let sign={names:['ดร.ทนพ.กฤษฎา ศิริสภาภรณ์','ทนพ.สุภาพร พุ่มพา'],sel:0},db=null,dl=null,ready=false;
+const say=t=>$('#status').textContent=t;
+const el=(t,p,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;p&&p.append(e);return e};
+const pct=r=>+r.total>0&&r.left!==''&&r.left!=null?r.left/r.total*100:null;
+const isLow=r=>{const p=pct(r);return p!=null&&p<30};
+const rows=k=>Object.entries(data[k]).sort((a,b)=>(a[1].order||0)-(b[1].order||0));
+async function save(path,val,del){
+ try{
+  if(db){const d=db.doc(path);del?await d.delete():await d.set(val)}
+  else localStorage.setItem('micro',JSON.stringify({data,sign}));
+  say('บันทึกแล้ว');
+ }catch(e){say('บันทึกไม่สำเร็จ: ตรวจสอบอินเทอร์เน็ตหรือสิทธิ์การแก้ไข')}
+}
+for(const k in SEC){
+ const s=el('section',$('#secs')),b=el('div',s,null,'bar');el('h2',b,SEC[k].t);
+ const q=el('input',b);q.placeholder='ค้นหา';q.id='q_'+k;q.oninput=()=>draw(k);
+ el('button',b,'+ เพิ่มรายการ').onclick=()=>{if(!ready)return;const id='n'+Date.now(),r={order:Date.now()};data[k][id]=r;q.value='';save(k+'/'+id,r);draw(k)};
+ el('button',b,'ดาวน์โหลด PDF').onclick=()=>pdf(k);
+ el('div',s).id=k;
+}
+function warn(){const l=rows('reagents').filter(x=>isLow(x[1]));
+ $('#alert').textContent=l.length?'⚠ น้ำยาเหลือน้อยกว่า 30%: '+l.map(([,r])=>(r.title||'ไม่ระบุชื่อ')+' ('+pct(r).toFixed(0)+'%)').join(', '):''}
+function draw(k){
+ const box=$('#'+k);
+ if(box.contains(document.activeElement)&&document.activeElement.tagName=='INPUT'){box.dirty=1;return}
+ box.textContent='';const q=$('#q_'+k).value.toLowerCase();
+ const list=rows(k).filter(([,r])=>Object.values(r).join(' ').toLowerCase().includes(q));
+ if(!list.length)el('p',box,'ยังไม่มีรายการ กด “+ เพิ่มรายการ” เพื่อเริ่มลงข้อมูล');
+ for(const [id,r] of list){
+  const d=el('div',box,null,'row'),mark=()=>d.classList.toggle('low',k=='reagents'&&isLow(r));
+  for(const [f,n,type] of SEC[k].f){
+   const l=el('label',d,n,f=='title'||f=='url'||f=='description'?'wide':''),i=el('input',l);
+   i.type=type||'text';i.value=r[f]??'';if(type=='number'){i.min=0;i.step='any'}
+   if(f=='category'||f=='unit'){i.setAttribute('list',id+f);const o=el('datalist',l);o.id=id+f;
+    new Set(rows(k).map(x=>x[1][f]).concat(f=='unit'?['ขวด','กล่อง','mL','test']:[]).filter(Boolean)).forEach(v=>el('option',o).value=v)}
+   i.onchange=()=>{const n={...data[k][id],[f]:i.value};data[k][id]=n;Object.assign(r,n);mark();warn();save(k+'/'+id,n)};
+  }
+  const a=el('div',d,null,'act');
+  if(/^https:\/\//.test(r.url)){const x=el('a',a,'เปิดลิงก์');x.href=r.url;x.target='_blank';x.rel='noopener'}
+  const x=el('button',a,'ลบ');x.onclick=()=>{if(x.textContent=='ลบ'){x.textContent='ยืนยันลบ';return}delete data[k][id];x.blur();save(k+'/'+id,null,true);draw(k);warn()};
+  mark();
+ }
+}
+document.addEventListener('focusout',()=>setTimeout(()=>{for(const k in SEC)if($('#'+k).dirty){$('#'+k).dirty=0;draw(k)}},150));
+function drawSign(){const s=$('#signer');s.textContent='';sign.names.forEach((n,i)=>el('option',s,n).value=i);s.value=sign.sel}
+function setSign(){drawSign();save('meta/sign',sign)}
+$('#signer').onchange=e=>{if(!ready)return;sign={...sign,sel:+e.target.value};setSign()};
+for(const [btn,act] of [['#addN','add'],['#editN','edit'],['#delN','del']])$(btn).onclick=()=>{
+ const v=$('#nm').value.trim(),n=[...sign.names];let i=sign.sel;if(!ready)return;
+ if(act!='del'&&!v)return say('กรุณาพิมพ์ชื่อก่อน');
+ if(act=='add')i=n.push(v)-1;else if(act=='edit')n[i]=v;else{n.splice(i,1);i=0}
+ sign={names:n,sel:i};$('#nm').value='';setSign()};
+async function pdf(k){
+ try{await document.fonts.load('24px "IBM Plex Sans Thai"','ก');}catch(e){}
+ const W=1240,H=1754,M=80,pages=[];let c,g,y;
+ const font=(s,b)=>g.font=(b?'600 ':'')+s+'px "IBM Plex Sans Thai",sans-serif';
+ const page=()=>{c=document.createElement('canvas');c.width=W;c.height=H;g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#000';pages.push(c);y=M+20};
+ const text=(t,s=22,b,color='#000')=>{font(s,b);let line='';const out=[];
+  for(const {segment:w} of new Intl.Segmenter('th').segment(String(t))){if(line&&g.measureText(line+w).width>W-2*M){out.push(line);line=''}line+=w}
+  out.push(line);for(const l of out){if(y>H-M){page()}font(s,b);g.fillStyle=color;g.fillText(l,M,y);y+=s*1.7}};
+ page();text('หมวดงานจุลทรรศนศาสตร์และปรสิตวิทยา',30,1);
+ text('สังกัด งานห้องปฏิบัติการเทคนิคการแพทย์ โรงพยาบาลธรรมศาสตร์เฉลิมพระเกียรติ จ.ปทุมธานี 12120');
+ text('จัดทำโดย ดร.ทนพ.กฤษฎา ศิริสภาภรณ์ และ ทนพญ.สุภาพร พุ่มพา');text('หัวหน้างาน: ดร.ทนพ.พลากร พุทธรักษ์ (นักเทคนิคการแพทย์ชำนาญการพิเศษ)');
+ text('วันที่พิมพ์: '+new Date().toLocaleDateString('th-TH',{dateStyle:'long'}));
+ y+=14;text(SEC[k].t,28,1);
+ rows(k).forEach(([,r],i)=>{y+=14;if(y>H-250)page();const low=k=='reagents'&&isLow(r);
+  text((i+1)+'. '+(r.title||'-')+(low?'  ⚠ เหลือน้อยกว่า 30%':''),23,1,low?'#a8234f':'#000');
+  SEC[k].f.slice(1).forEach(([f,n])=>r[f]&&text(n+': '+r[f],20))});
+ if(y>H-280)page();y+=80;
+ text('ลงชื่อ................................................ (ผู้ตรวจสอบข้อมูล)');
+ text('( '+(sign.names[sign.sel]||'................................')+' )');text('วันที่ ........../........../..........');
+ const doc=new jspdf.jsPDF({unit:'mm',format:'a4'});
+ pages.forEach((p,i)=>{if(i)doc.addPage();doc.addImage(p.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297)});
+ try{dl?await dl.save({filename:k+'.pdf',data:doc.output('blob')}):doc.save(k+'.pdf')}catch(e){say('ยังไม่ได้ดาวน์โหลด PDF กรุณากดอีกครั้ง')}
+}
+const all=()=>{for(const k in SEC)draw(k);warn();drawSign()};
+(async()=>{
+ if(window.claude?.use){
+  [db,dl]=await Promise.all([claude.use('db'),claude.use('downloads')]);
+  if(!db)return say('เปิดฐานข้อมูลไม่ได้ กรุณาลงชื่อเข้าใช้ claude.ai');
+  const seen=new Set,fail=()=>say('โหลดข้อมูลไม่สำเร็จ กรุณาเปิดหน้าใหม่');
+  const got=k=>{seen.add(k);if(seen.size==3){ready=true;say('เชื่อมต่อแล้ว ข้อมูลอัปเดตแบบเรียลไทม์')}};
+  for(const k in SEC)db.collection(k).onSnapshot(s=>{data[k]={};s.docs.forEach(d=>data[k][d.id]={...d.data()});draw(k);warn();got(k)},fail);
+  db.doc('meta/sign').onSnapshot(s=>{if(s.exists){const v=s.data();sign={names:[...v.names],sel:v.sel};drawSign()}got('sign')},fail);
+ }else{
+  try{const v=JSON.parse(localStorage.getItem('micro'));if(v){Object.assign(data,v.data);sign=v.sign}}catch(e){}
+  ready=true;say('โหมดไฟล์ในเครื่อง: ข้อมูลเก็บเฉพาะเบราว์เซอร์นี้ ไม่ซิงก์กับเครื่องอื่น');
+ }
+ all();
+})();
+all();
+</script></body></html>
